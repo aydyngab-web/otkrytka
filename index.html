@@ -1,2 +1,187 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Живая открытка</title></head>
-<body style="font-family:sans-serif;padding:24px;background:#111;color:#eee"><h1>Живая открытка</h1><p>Мини-приложение скоро будет здесь.</p></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Живая открытка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#14111a; --card:#201b29; --card2:#2a2335; --text:#f5f0fa; --muted:#a99fb8;
+  --gold:#f2c46d; --gold2:#e09a3e; --line:#3a3147; --ok:#7fd99a; --bad:#ff8a8a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 32px}
+header{padding:18px 16px 6px}
+h1{margin:0;font-size:22px;letter-spacing:.2px}
+h1 span{color:var(--gold)}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:8px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:14px;cursor:pointer;white-space:nowrap}
+.chip.on{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1a05;border-color:transparent;font-weight:600}
+.chips.sub2 .chip{font-size:13px;padding:6px 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 16px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{background:var(--card);border-radius:14px;overflow:hidden;cursor:pointer;border:1px solid var(--line);display:flex;flex-direction:column}
+.thumb{aspect-ratio:9/13;background:#2b2236 center/cover no-repeat;position:relative;display:flex;align-items:center;justify-content:center;font-size:54px}
+.thumb.emoji{background:radial-gradient(circle at 30% 20%,#4a3560,#211a2c 70%)}
+.thumb .hit{position:absolute;left:8px;top:8px;background:rgba(20,17,26,.75);color:var(--gold);font-size:11px;padding:3px 7px;border-radius:8px}
+.ttl{padding:8px 10px 10px;font-size:13.5px;line-height:1.3}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;z-index:11;transform:translateY(105%);transition:transform .25s ease;padding:0 0 24px}
+.sheet.open{transform:none}
+.sheet .hero{aspect-ratio:4/5;max-height:46vh;width:100%;background:#2b2236 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:90px}
+.sheet .hero.emoji{background:radial-gradient(circle at 30% 20%,#4a3560,#211a2c 70%)}
+.close{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:50%;background:rgba(20,17,26,.8);color:#fff;border:0;font-size:18px;cursor:pointer}
+.pad{padding:14px 16px 0}
+.sheet h2{margin:0 0 6px;font-size:19px}
+.desc{color:var(--muted);font-size:14px}
+label{display:block;margin:16px 0 6px;font-size:14px;font-weight:600}
+input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px;outline:none}
+input[type=text]:focus{border-color:var(--gold)}
+.hint{color:var(--muted);font-size:12.5px;margin-top:6px}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+.song{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.song .row{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.song b{font-size:15px}
+.song .p{color:var(--muted);font-size:12.5px;margin-top:2px}
+.sw{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:0 0 auto;transition:background .2s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on{background:var(--gold2)}.sw.on::after{left:21px}
+.styles{display:none;flex-wrap:wrap;gap:8px;margin-top:12px}
+.styles.on{display:flex}
+.styles .chip{font-size:13px}
+.price{margin:18px 0 10px;font-size:15px}
+.price b{color:var(--gold)}
+.go{width:100%;padding:15px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1a05;font-size:16px;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.5}
+.steps{color:var(--muted);font-size:12.5px;margin-top:10px;text-align:center}
+.empty{color:var(--muted);padding:30px 16px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>Живая <span>открытка</span> 💌</h1>
+  <div class="sub">Выберите сюжет — фото пришлёте в чат, видео будет готово за несколько минут</div>
+</header>
+<div class="chips" id="cats"></div>
+<div class="chips sub2" id="subcats" style="display:none"></div>
+<div class="grid" id="grid"></div>
+
+<div class="sheet-bg" id="bg"></div>
+<div class="sheet" id="sheet">
+  <div style="position:relative"><div class="hero" id="hero"></div><button class="close" id="close" aria-label="Закрыть">✕</button></div>
+  <div class="pad">
+    <h2 id="s-title"></h2>
+    <div class="desc" id="s-desc"></div>
+    <label for="name">Кого поздравляем?</label>
+    <input type="text" id="name" maxlength="40" placeholder="Анна, Мама, Дедушка Коля" autocomplete="off">
+    <div class="hint">Как вы обращаетесь к человеку — это имя будет в надписи на видео.</div>
+    <div class="err" id="err"></div>
+    <div class="song" id="song">
+      <div class="row" id="song-row">
+        <div><b>🎤 Песня с именем</b><div class="p" id="song-p"></div></div>
+        <div class="sw" id="sw"></div>
+      </div>
+      <div class="styles" id="styles"></div>
+    </div>
+    <div class="price" id="price"></div>
+    <button class="go" id="go">Дальше — прислать фото</button>
+    <div class="steps" id="steps">После нажатия бот попросит фото в чате</div>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#14111a"); tg.setBackgroundColor("#14111a"); } catch (e) {} }
+const inBot = !!(tg && tg.initData !== undefined && tg.sendData && tg.platform && tg.platform !== "unknown");
+const BAD = /(х[уy][йеёияю]|п[иi]зд|[её]б[аеиоуя]|бля|сук[аи]\b|мудак|http|www\.|t\.me|@\w)/i;
+let C = null, cat = null, sub = null, cur = null, song = false, sty = null;
+
+const $ = id => document.getElementById(id);
+const emoji = t => (t.match(/^\S+/) || [""])[0];
+const plain = t => t.replace(/^\S+\s*/, "");
+const gem = n => n + " 💎";
+
+fetch("catalog.json?v=" + Date.now()).then(r => r.json()).then(d => { C = d; init(); })
+  .catch(() => { $("grid").innerHTML = '<div class="empty">Не удалось загрузить каталог. Попробуйте ещё раз.</div>'; });
+
+function init() {
+  const tops = C.cats.filter(c => !c.parent);
+  $("cats").innerHTML = tops.map(c => `<div class="chip" data-id="${c.id}">${c.title.replace(/ — .*/, "")}</div>`).join("");
+  $("cats").onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (id) pickCat(id); };
+  pickCat(tops[0].id);
+}
+function pickCat(id) {
+  cat = id; sub = null;
+  [...$("cats").children].forEach(x => x.classList.toggle("on", x.dataset.id === id));
+  const kids = C.cats.filter(c => c.parent === id);
+  const sc = $("subcats");
+  if (kids.length) {
+    sc.style.display = "flex";
+    sc.innerHTML = kids.map(c => `<div class="chip" data-id="${c.id}">${c.title}</div>`).join("");
+    sc.onclick = e => { const k = e.target.dataset && e.target.dataset.id; if (k) { sub = k; [...sc.children].forEach(x => x.classList.toggle("on", x.dataset.id === k)); draw(); } };
+    sub = kids[0].id; sc.children[0].classList.add("on");
+  } else { sc.style.display = "none"; }
+  draw();
+}
+function draw() {
+  const want = sub || cat;
+  const list = C.tpls.filter(t => t.cat === want);
+  $("grid").innerHTML = list.length ? list.map(t => `
+    <div class="card" data-id="${t.id}">
+      <div class="thumb ${t.img ? "" : "emoji"}" ${t.img ? `style="background-image:url('${t.img}')"` : ""}>${t.img ? "" : emoji(t.title)}${t.hit ? '<span class="hit">🔥 хит</span>' : ""}</div>
+      <div class="ttl">${plain(t.title)}</div>
+    </div>`).join("") : '<div class="empty">Скоро здесь появятся сюжеты</div>';
+  $("grid").onclick = e => { const c = e.target.closest(".card"); if (c) open(c.dataset.id); };
+}
+function open(id) {
+  cur = C.tpls.find(t => t.id === id); song = false; sty = null;
+  const h = $("hero");
+  h.className = "hero" + (cur.img ? "" : " emoji");
+  h.style.backgroundImage = cur.img ? `url('${cur.img}')` : "";
+  h.textContent = cur.img ? "" : emoji(cur.title);
+  $("s-title").textContent = plain(cur.title);
+  $("s-desc").textContent = cur.desc || "";
+  $("err").textContent = "";
+  $("song").style.display = C.song ? "" : "none";
+  if (C.song) {
+    $("song-p").textContent = "Нейросеть споёт припев с этим именем · +" + gem(C.song.price) + " · послушаете до оплаты";
+    const ss = [...C.song.styles].sort((a, b) => (cur.cat === "ny") ? (a.id !== "ny") - (b.id !== "ny") : (a.id === "ny") - (b.id === "ny"));
+    $("styles").innerHTML = ss.map(s => `<div class="chip" data-id="${s.id}">${s.title}</div>`).join("");
+  }
+  setSong(false);
+  $("go").disabled = !inBot;
+  $("steps").textContent = inBot ? "После нажатия бот попросит фото в чате" : "Откройте это меню из бота @zhivaya_otkrytka_bot";
+  $("bg").style.display = "block"; requestAnimationFrame(() => $("sheet").classList.add("open"));
+  if (tg && tg.BackButton) { tg.BackButton.show(); }
+}
+function closeSheet() {
+  $("sheet").classList.remove("open"); setTimeout(() => $("bg").style.display = "none", 250);
+  if (tg && tg.BackButton) tg.BackButton.hide();
+}
+function setSong(on) {
+  song = on; $("sw").classList.toggle("on", on); $("styles").classList.toggle("on", on);
+  if (on && !sty && C.song) { sty = $("styles").children[0].dataset.id; }
+  [...$("styles").children].forEach(x => x.classList.toggle("on", on && x.dataset.id === sty));
+  const p = C.price + (on && C.song ? C.song.price : 0);
+  $("price").innerHTML = "Стоимость: <b>" + gem(p) + "</b> · " + C.q_title;
+}
+$("song-row").onclick = () => setSong(!song);
+$("styles").onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (id) { sty = id; setSong(true); } };
+$("close").onclick = closeSheet; $("bg").onclick = closeSheet;
+if (tg && tg.BackButton) tg.BackButton.onClick(closeSheet);
+
+$("go").onclick = () => {
+  const name = $("name").value.trim().replace(/\s+/g, " ");
+  if (!name) { $("err").textContent = "Напишите имя"; $("name").focus(); return; }
+  if (name.length > 40 || /[0-9<>{}\[\]]/.test(name) || BAD.test(name)) { $("err").textContent = "Просто имя или обращение, без цифр и ссылок"; return; }
+  const data = JSON.stringify({ v: 1, tpl: cur.id, name: name, song: song ? sty : null });
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+  tg.sendData(data);
+};
+</script>
+</body>
+</html>
