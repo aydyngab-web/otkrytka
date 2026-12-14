@@ -59,6 +59,31 @@ input[type=text]:focus{border-color:var(--gold)}
 .go:disabled{opacity:.5}
 .steps{color:var(--muted);font-size:12.5px;margin-top:10px;text-align:center}
 .empty{color:var(--muted);padding:30px 16px;text-align:center}
+.banner{margin:10px 16px 0;border-radius:18px;padding:20px 18px;background:radial-gradient(circle at 85% 30%,#3b6b3a 0,#1f2d4a 45%,#1a1530 100%);position:relative;overflow:hidden;min-height:130px}
+.banner b{display:block;font-size:20px;line-height:1.25;max-width:70%}
+.banner b i{font-style:normal;color:#9df07a}
+.banner .big{position:absolute;right:10px;top:12px;font-size:76px}
+.banner .btn{display:inline-block;margin-top:12px;padding:7px 14px;border-radius:12px;background:#9df07a;color:#10210b;font-weight:700;font-size:13px;cursor:pointer}
+h3{margin:20px 16px 10px;font-size:17px}
+.start{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+.st{border-radius:16px;padding:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;position:relative;min-height:112px}
+.st.main{background:linear-gradient(135deg,#3a2a12,#5a3d12);border-color:var(--gold2)}
+.st small{display:inline-block;font-size:11px;padding:2px 8px;border-radius:8px;background:rgba(242,196,109,.2);color:var(--gold)}
+.st b{display:block;margin-top:8px;font-size:15.5px}
+.st span{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
+.st .ic{position:absolute;right:10px;bottom:8px;font-size:30px}
+.search{margin:14px 16px 0;position:relative}
+.search input{width:100%;padding:12px 14px 12px 38px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;outline:none}
+.search::before{content:"🔍";position:absolute;left:12px;top:11px;font-size:15px;opacity:.7}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:22px 16px 10px}
+.sec b{font-size:17px}
+.sec .all{padding:5px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;cursor:pointer;color:var(--text)}
+.row4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px}
+@media(min-width:600px){.row4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.thumb .nm{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 8px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:12.5px;font-weight:700;text-transform:uppercase;text-align:left;line-height:1.2}
+.thumb .new{position:absolute;left:8px;top:8px;background:#2f6bff;color:#fff;font-size:11px;padding:3px 8px;border-radius:8px}
+.back{margin:10px 16px 0;display:inline-block;padding:6px 12px;border-radius:10px;border:1px solid var(--line);cursor:pointer;font-size:13px}
+#catview{display:none}
 .hero video{width:100%;height:100%;object-fit:cover;display:block}
 .tools{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px}
 .icon{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:18px;cursor:pointer}
@@ -79,9 +104,23 @@ input[type=text]:focus{border-color:var(--gold)}
   <h1>Живая <span>открытка</span> 💌</h1>
   <div class="sub">Выберите сюжет — фото пришлёте в чат, видео будет готово за несколько минут</div>
 </header>
-<div class="chips" id="cats"></div>
-<div class="chips sub2" id="subcats" style="display:none"></div>
-<div class="grid" id="grid"></div>
+<div id="home">
+  <div class="banner"><span class="big">🎄</span><b>Новогодние <i>видео-поздравления</i> из одного фото</b>
+    <div class="btn" id="bn-go">Выбрать сюжет ›</div></div>
+  <h3>С чего начнём?</h3>
+  <div class="start">
+    <div class="st main" id="st-trend"><small>Для новичков</small><b>Повторить тренд</b><span>Выберите пример и добавьте фото</span><span class="ic">🎬</span></div>
+    <div class="st" id="st-own"><small>Своя идея</small><b>Создать своё</b><span>Опишите идею для видео</span><span class="ic">❄️</span></div>
+  </div>
+  <div class="search"><input type="text" id="q" placeholder="Поиск по трендам и сюжетам" autocomplete="off"></div>
+  <div id="sections"></div>
+</div>
+<div id="catview">
+  <div class="back" id="back">‹ Назад</div>
+  <div class="chips" id="cats"></div>
+  <div class="chips sub2" id="subcats" style="display:none"></div>
+  <div class="grid" id="grid"></div>
+</div>
 
 <div class="sheet-bg" id="bg"></div>
 <div class="sheet" id="sheet">
@@ -136,7 +175,7 @@ function init() {
   const tops = C.cats.filter(c => !c.parent);
   $("cats").innerHTML = tops.map(c => `<div class="chip" data-id="${c.id}">${c.title.replace(/ — .*/, "")}</div>`).join("");
   $("cats").onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (id) pickCat(id); };
-  pickCat(tops[0].id);
+  home();
 }
 function pickCat(id) {
   cat = id; sub = null;
@@ -151,16 +190,40 @@ function pickCat(id) {
   } else { sc.style.display = "none"; }
   draw();
 }
+const cardHtml = t => `
+    <div class="card" data-id="${t.id}">
+      <div class="thumb ${t.img ? "" : "emoji"}" ${t.img ? `style="background-image:url('${t.img}')"` : ""}>${t.img ? "" : emoji(t.title)}${t.hit ? '<span class="hit">🔥 хит</span>' : t.new ? '<span class="new">Новинка</span>' : ""}${t.img ? `<span class="nm">${plain(t.title)}</span>` : ""}</div>
+      ${t.img ? "" : `<div class="ttl">${plain(t.title)}</div>`}
+    </div>`;
 function draw() {
   const want = sub || cat;
-  const list = C.tpls.filter(t => t.cat === want);
-  $("grid").innerHTML = list.length ? list.map(t => `
-    <div class="card" data-id="${t.id}">
-      <div class="thumb ${t.img ? "" : "emoji"}" ${t.img ? `style="background-image:url('${t.img}')"` : ""}>${t.img ? "" : emoji(t.title)}${t.hit ? '<span class="hit">🔥 хит</span>' : ""}</div>
-      <div class="ttl">${plain(t.title)}</div>
-    </div>`).join("") : '<div class="empty">Скоро здесь появятся сюжеты</div>';
-  $("grid").onclick = e => { const c = e.target.closest(".card"); if (c) open(c.dataset.id); };
+  const list = C.tpls.filter(t => t.cat === want || C.cats.some(c => c.parent === want && c.id === t.cat) && !sub);
+  $("grid").innerHTML = list.length ? list.map(cardHtml).join("") : '<div class="empty">Скоро здесь появятся сюжеты</div>';
 }
+const inCat = (t, id) => t.cat === id || C.cats.some(c => c.parent === id && c.id === t.cat);
+function home() {
+  $("catview").style.display = "none"; $("home").style.display = "";
+  const s = ($("q").value || "").trim().toLowerCase();
+  if (s) {
+    const list = C.tpls.filter(t => (t.title + " " + (t.desc || "")).toLowerCase().includes(s));
+    $("sections").innerHTML = '<div class="sec"><b>Найдено: ' + list.length + '</b></div><div class="row4">' +
+      (list.length ? list.map(cardHtml).join("") : '<div class="empty">Ничего не нашлось</div>') + '</div>';
+    return;
+  }
+  $("sections").innerHTML = C.cats.filter(c => !c.parent).map(c => {
+    const list = C.tpls.filter(t => inCat(t, c.id));
+    if (!list.length) return "";
+    return `<div class="sec"><b>${c.title.replace(/ — .*/, "")}</b>${list.length > 4 ? `<span class="all" data-cat="${c.id}">Все ${list.length}</span>` : ""}</div>
+      <div class="row4">${list.slice(0, 4).map(cardHtml).join("")}</div>`;
+  }).join("");
+}
+function showCat(id) {
+  $("home").style.display = "none"; $("catview").style.display = ""; window.scrollTo(0, 0); pickCat(id);
+}
+document.addEventListener("click", e => {
+  const c = e.target.closest(".card"); if (c) return open(c.dataset.id);
+  const a = e.target.closest(".all"); if (a) return showCat(a.dataset.cat);
+});
 function open(id) {
   cur = C.tpls.find(t => t.id === id); song = false; sty = null;
   const h = $("hero");
@@ -210,7 +273,16 @@ $("snd").onclick = () => { const v = $("hero").querySelector("video"); if (!v) r
 $("share").onclick = () => {
   const u = "https://t.me/share/url?url=" + encodeURIComponent("https://t.me/zhivaya_otkrytka_bot") +
             "&text=" + encodeURIComponent("Смотри, делает видео-поздравление из фото: " + plain(cur.title));
-  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u);
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else location.href = u;
+};
+$("back").onclick = () => { home(); window.scrollTo(0, 0); };
+$("q").oninput = home;
+$("bn-go").onclick = () => showCat(C.cats.some(c => c.id === "ny") ? "ny" : C.cats[0].id);
+$("st-trend").onclick = () => showCat("trend");
+$("st-own").onclick = () => {
+  if (!inBot) { alert("Откройте это меню из бота @zhivaya_otkrytka_bot"); return; }
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+  tg.sendData(JSON.stringify({ v: 1, tpl: "custom" }));
 };
 $("close").onclick = closeSheet; $("bg").onclick = closeSheet;
 if (tg && tg.BackButton) tg.BackButton.onClick(closeSheet);
