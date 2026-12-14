@@ -59,6 +59,19 @@ input[type=text]:focus{border-color:var(--gold)}
 .go:disabled{opacity:.5}
 .steps{color:var(--muted);font-size:12.5px;margin-top:10px;text-align:center}
 .empty{color:var(--muted);padding:30px 16px;text-align:center}
+.hero video{width:100%;height:100%;object-fit:cover;display:block}
+.tools{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px}
+.icon{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:18px;cursor:pointer}
+.share{padding:10px 16px;border-radius:14px;background:transparent;border:1px solid var(--line);color:var(--text);font-size:15px;cursor:pointer}
+.qs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.q{padding:12px 6px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);text-align:center;cursor:pointer;font-size:14px}
+.q small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.q.on{border-color:var(--gold);background:var(--card2);color:var(--gold)}
+.tip{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.tip .h{font-weight:600;text-align:center}
+.tip .b{display:none;color:var(--muted);font-size:13.5px;margin-top:10px;white-space:pre-line}
+.tip.open .b{display:block}
+.card video{display:none}
 </style>
 </head>
 <body>
@@ -74,6 +87,7 @@ input[type=text]:focus{border-color:var(--gold)}
 <div class="sheet" id="sheet">
   <div style="position:relative"><div class="hero" id="hero"></div><button class="close" id="close" aria-label="Закрыть">✕</button></div>
   <div class="pad">
+    <div class="tools" id="tools"><button class="icon" id="snd" aria-label="Звук">🔇</button><button class="share" id="share">📤 Поделиться</button></div>
     <h2 id="s-title"></h2>
     <div class="desc" id="s-desc"></div>
     <label for="name">Кого поздравляем?</label>
@@ -87,8 +101,18 @@ input[type=text]:focus{border-color:var(--gold)}
       </div>
       <div class="styles" id="styles"></div>
     </div>
+    <label>Качество</label>
+    <div class="qs" id="qs"></div>
+    <div class="tip" id="tip"><div class="h">❓ Какое фото лучше загрузить?</div><div class="b">✅ Лицо крупно, смотрит в камеру или чуть вбок
+✅ Хороший свет, лучше дневной
+✅ На фото один человек, без очков и масок
+✅ Без бьюти-фильтров и сильной обработки
+
+❌ Не подойдут: групповые фото, лицо далеко, размытые ночные снимки
+
+💡 Хотите, чтобы внешность была точнее во всех роликах? Создайте в боте «👤 Мой персонаж».</div></div>
     <div class="price" id="price"></div>
-    <button class="go" id="go">Дальше — прислать фото</button>
+    <button class="go" id="go">Создать</button>
     <div class="steps" id="steps">После нажатия бот попросит фото в чате</div>
   </div>
 </div>
@@ -98,7 +122,7 @@ const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#14111a"); tg.setBackgroundColor("#14111a"); } catch (e) {} }
 const inBot = !!(tg && tg.initData !== undefined && tg.sendData && tg.platform && tg.platform !== "unknown");
 const BAD = /(х[уy][йеёияю]|п[иi]зд|[её]б[аеиоуя]|бля|сук[аи]\b|мудак|http|www\.|t\.me|@\w)/i;
-let C = null, cat = null, sub = null, cur = null, song = false, sty = null;
+let C = null, cat = null, sub = null, cur = null, song = false, sty = null, q = null;
 
 const $ = id => document.getElementById(id);
 const emoji = t => (t.match(/^\S+/) || [""])[0];
@@ -140,9 +164,14 @@ function draw() {
 function open(id) {
   cur = C.tpls.find(t => t.id === id); song = false; sty = null;
   const h = $("hero");
-  h.className = "hero" + (cur.img ? "" : " emoji");
+  h.className = "hero" + (cur.img || cur.vid ? "" : " emoji");
   h.style.backgroundImage = cur.img ? `url('${cur.img}')` : "";
-  h.textContent = cur.img ? "" : emoji(cur.title);
+  h.textContent = cur.img || cur.vid ? "" : emoji(cur.title);
+  if (cur.vid) { h.innerHTML = `<video src="${cur.vid}" ${cur.img ? `poster="${cur.img}"` : ""} autoplay muted loop playsinline></video>`; }
+  $("snd").style.visibility = cur.vid ? "visible" : "hidden"; $("snd").textContent = "🔇";
+  q = q || C.dq;
+  $("qs").innerHTML = C.qs.map(x => `<div class="q" data-id="${x.id}">${x.title}<small>${gem(x.price)}</small></div>`).join("");
+  $("tip").classList.remove("open");
   $("s-title").textContent = plain(cur.title);
   $("s-desc").textContent = cur.desc || "";
   $("err").textContent = "";
@@ -159,6 +188,7 @@ function open(id) {
   if (tg && tg.BackButton) { tg.BackButton.show(); }
 }
 function closeSheet() {
+  const v = $("hero").querySelector("video"); if (v) v.pause();
   $("sheet").classList.remove("open"); setTimeout(() => $("bg").style.display = "none", 250);
   if (tg && tg.BackButton) tg.BackButton.hide();
 }
@@ -166,11 +196,22 @@ function setSong(on) {
   song = on; $("sw").classList.toggle("on", on); $("styles").classList.toggle("on", on);
   if (on && !sty && C.song) { sty = $("styles").children[0].dataset.id; }
   [...$("styles").children].forEach(x => x.classList.toggle("on", on && x.dataset.id === sty));
-  const p = C.price + (on && C.song ? C.song.price : 0);
-  $("price").innerHTML = "Стоимость: <b>" + gem(p) + "</b> · " + C.q_title;
+  const qq = C.qs.find(x => x.id === q) || C.qs[C.qs.length - 1];
+  [...$("qs").children].forEach(x => x.classList.toggle("on", x.dataset.id === qq.id));
+  const p = qq.price + (on && C.song ? C.song.price : 0);
+  $("price").innerHTML = (on ? "С песней с именем · " : "") + qq.title + ", " + C.dur + " секунд";
+  $("go").textContent = "Создать — " + gem(p);
 }
 $("song-row").onclick = () => setSong(!song);
 $("styles").onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (id) { sty = id; setSong(true); } };
+$("qs").onclick = e => { const c = e.target.closest(".q"); if (c) { q = c.dataset.id; setSong(song); } };
+$("tip").onclick = () => $("tip").classList.toggle("open");
+$("snd").onclick = () => { const v = $("hero").querySelector("video"); if (!v) return; v.muted = !v.muted; if (!v.muted) v.play(); $("snd").textContent = v.muted ? "🔇" : "🔊"; };
+$("share").onclick = () => {
+  const u = "https://t.me/share/url?url=" + encodeURIComponent("https://t.me/zhivaya_otkrytka_bot") +
+            "&text=" + encodeURIComponent("Смотри, делает видео-поздравление из фото: " + plain(cur.title));
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u);
+};
 $("close").onclick = closeSheet; $("bg").onclick = closeSheet;
 if (tg && tg.BackButton) tg.BackButton.onClick(closeSheet);
 
@@ -178,7 +219,7 @@ $("go").onclick = () => {
   const name = $("name").value.trim().replace(/\s+/g, " ");
   if (!name) { $("err").textContent = "Напишите имя"; $("name").focus(); return; }
   if (name.length > 40 || /[0-9<>{}\[\]]/.test(name) || BAD.test(name)) { $("err").textContent = "Просто имя или обращение, без цифр и ссылок"; return; }
-  const data = JSON.stringify({ v: 1, tpl: cur.id, name: name, song: song ? sty : null });
+  const data = JSON.stringify({ v: 1, tpl: cur.id, name: name, song: song ? sty : null, q: q });
   if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
   tg.sendData(data);
 };
